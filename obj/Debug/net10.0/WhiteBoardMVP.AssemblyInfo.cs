@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("WhiteBoardMVP")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c96ae6432c9b2421d78629ef75df4d05295b9f3b")]
 [assembly: System.Reflection.AssemblyProductAttribute("WhiteBoardMVP")]
 [assembly: System.Reflection.AssemblyTitleAttribute("WhiteBoardMVP")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

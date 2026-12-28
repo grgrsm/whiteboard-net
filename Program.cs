@@ -1,5 +1,7 @@
-var builder = WebApplication.CreateBuilder(args);
+using WhiteBoardMVP.Services;
 
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddSingleton<UserService>();
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 
@@ -22,7 +24,7 @@ app.MapStaticAssets();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}")
+    pattern: "{controller=Board}/{action=Index}/{id?}")
     .WithStaticAssets();
 
 

@@ -1,12 +1,24 @@
 using WhiteBoardMVP.Services;
+using Microsoft.EntityFrameworkCore;
+using WhiteBoardMVP.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<UserService>();
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 
+var connectionString = builder.Configuration.GetConnectionString("Default");
+builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddScoped<BoardService>();
+
 var app = builder.Build();
 
+// applies new migrations on startup
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.Migrate();
+}
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {

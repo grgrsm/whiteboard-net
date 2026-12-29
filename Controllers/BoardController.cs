@@ -6,15 +6,35 @@ namespace WhiteBoardMVP.Controllers;
 public class BoardController : Controller
 {
     private readonly UserService _users;
+    private readonly BoardService _boards;
 
-    public BoardController(UserService users) => _users = users;
+    public BoardController(UserService users, BoardService boards)
+    {
+        _users = users;
+        _boards = boards;
+    }
 
-    public IActionResult Index()
+    public async Task<IActionResult> Index()
     {
         var user = _users.GetUser(HttpContext);
         if (user == null)
             return RedirectToAction("Login", "User");
 
-        return Content($"Hello, {user.Name}!");
+        ViewData["UserName"] = user.Name;
+        return View(await _boards.GetAllAsync());
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(string? name)
+    {
+        if (_users.GetUser(HttpContext) == null)
+            return RedirectToAction("Login", "User");
+
+        name = name?.Trim();
+        if (!string.IsNullOrEmpty(name) && name.Length <= 50)
+            await _boards.CreateAsync(name);
+
+        return RedirectToAction("Index");
     }
 }

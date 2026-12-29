@@ -15,36 +15,85 @@ window.addEventListener("resize", () => {
   stage.size({ width: box.clientWidth, height: box.clientHeight });
 });
 
-function createLine(id, points, color) {
-  const line = new Konva.Line({
-    id: id,
-    points: points,
-    stroke: color,
+let tool = "pen";
+let drawing = null; // { shape, node, start } while the mouse is down
+
+// turns our shape object into a Konva object
+function createNode(shape) {
+  const common = {
+    id: shape.id,
+    x: shape.x,
+    y: shape.y,
+    draggable: tool === "move",
+  };
+  const outline = {
+    ...common,
+    stroke: shape.color,
     strokeWidth: 3,
+    hitStrokeWidth: 20,
+  };
+
+  if (shape.type === "rectangle")
+    return new Konva.Rect({
+      ...outline,
+      width: shape.width,
+      height: shape.height,
+    });
+  if (shape.type === "circle")
+    return new Konva.Circle({ ...outline, radius: shape.radius });
+  if (shape.type === "text")
+    return new Konva.Text({
+      ...common,
+      text: shape.text,
+      fill: shape.color,
+      fontSize: 24,
+    });
+  return new Konva.Line({
+    ...outline,
+    points: shape.points,
     lineCap: "round",
     lineJoin: "round",
   });
-  layer.add(line);
-  return line;
 }
-function showLine(line) {
-  // do not add the same line twice
-  if (!layer.findOne("#" + line.id))
-    createLine(line.id, line.points, line.color);
+
+function showShape(shape) {
+  layer.findOne("#" + shape.id)?.destroy();
+  const node = createNode(shape);
+  node.on("dragend", () => send("MoveShape", shape.id, node.x(), node.y()));
+  layer.add(node);
+  return node;
 }
+
 // SignalR
 const connection = new signalR.HubConnectionBuilder()
   .withUrl("/boardHub")
   .withAutomaticReconnect()
   .build();
 
-connection.on("LineDrawn", showLine);
-// sent after undo and redo; line is null if it was removed
-connection.on("ElementChanged", (id, line) => {
+// shape is null if it was removed
+connection.on("ElementChanged", (id, shape) => {
   layer.findOne("#" + id)?.destroy();
-  if (line) showLine(line);
+  if (shape) showShape(shape);
   updateButtons();
 });
+
+async function send(method, ...args) {
+  try {
+    await connection.invoke(method, boardId, ...args);
+    await updateButtons();
+  } catch (error) {
+    console.error(error);
+    alert("Could not save the change. Please reload the page.");
+  }
+}
+
+async function join() {
+  const shapes = await connection.invoke("JoinBoard", boardId);
+  layer.destroyChildren();
+  shapes.forEach(showShape);
+  await updateButtons();
+  statusText.textContent = "Connected";
+}
 
 async function updateButtons() {
   const info = await connection.invoke("GetUndoInfo", boardId);
@@ -58,18 +107,6 @@ function setButton(id, word, title) {
   button.textContent = title ? word + ": " + title : word;
 }
 
-document
-  .getElementById("undo")
-  .addEventListener("click", () => connection.invoke("Undo", boardId));
-document
-  .getElementById("redo")
-  .addEventListener("click", () => connection.invoke("Redo", boardId));
-async function join() {
-  const lines = await connection.invoke("JoinBoard", boardId);
-  lines.forEach(showLine);
-  await updateButtons();
-}
-
 connection.onreconnecting(() => (statusText.textContent = "Reconnecting..."));
 connection.onreconnected(join);
 connection
@@ -80,37 +117,88 @@ connection
     statusText.textContent = "Could not connect";
   });
 
-// drawing
-let currentLine = null;
+// mouse and touch
+stage.on("pointerdown", (event) => {
+  if (connection.state !== "Connected" || tool === "move") return;
 
-stage.on("pointerdown", () => {
+  if (tool === "eraser") {
+    if (event.target !== stage) {
+      const id = event.target.id();
+      event.target.destroy();
+      send("DeleteShape", id);
+    }
+    return;
+  }
+
   const p = stage.getPointerPosition();
-  currentLine = createLine(
-    crypto.randomUUID(),
-    [p.x, p.y],
-    document.getElementById("color").value,
-  );
+  const shape = {
+    id: crypto.randomUUID(),
+    type: tool,
+    x: p.x,
+    y: p.y,
+    points: null,
+    width: 0,
+    height: 0,
+    radius: 0,
+    text: null,
+    color: document.getElementById("color").value,
+  };
+
+  if (tool === "text") {
+    shape.text = prompt("Enter text:")?.trim();
+    if (shape.text) {
+      showShape(shape);
+      send("AddShape", shape);
+    }
+    return;
+  }
+
+  if (tool === "pen") shape.points = [0, 0];
+  drawing = { shape: shape, node: showShape(shape), start: p };
 });
 
 stage.on("pointermove", () => {
-  if (!currentLine) return;
+  if (!drawing) return;
   const p = stage.getPointerPosition();
-  currentLine.points(currentLine.points().concat([p.x, p.y]));
+  const { shape, node, start } = drawing;
+  const dx = p.x - start.x;
+  const dy = p.y - start.y;
+
+  if (shape.type === "pen") shape.points = shape.points.concat([dx, dy]);
+  if (shape.type === "circle") shape.radius = Math.hypot(dx, dy);
+  if (shape.type === "rectangle") {
+    shape.x = Math.min(start.x, p.x);
+    shape.y = Math.min(start.y, p.y);
+    shape.width = Math.abs(dx);
+    shape.height = Math.abs(dy);
+  }
+  node.setAttrs(createNode(shape).getAttrs());
 });
 
 window.addEventListener("pointerup", () => {
-  if (!currentLine) return;
-  const line = {
-    id: currentLine.id(),
-    points: currentLine.points(),
-    color: currentLine.stroke(),
-  };
-  currentLine = null;
+  if (!drawing) return;
+  const { shape, node } = drawing;
+  drawing = null;
 
-  if (connection.state === "Connected") {
-    connection
-      .invoke("DrawLine", boardId, line)
-      .then(updateButtons)
-      .catch(console.error);
-  }
+  // ignore a click without dragging
+  const empty =
+    (shape.type === "pen" && shape.points.length < 4) ||
+    (shape.type === "circle" && shape.radius < 3) ||
+    (shape.type === "rectangle" && shape.width < 3 && shape.height < 3);
+
+  if (empty) node.destroy();
+  else send("AddShape", shape);
 });
+
+// buttons
+document.querySelectorAll("#tools button").forEach((button) => {
+  button.addEventListener("click", () => {
+    document.querySelector("#tools .active").classList.remove("active");
+    button.classList.add("active");
+    tool = button.dataset.tool;
+    layer.getChildren().forEach((node) => node.draggable(tool === "move"));
+  });
+});
+
+document.getElementById("undo").addEventListener("click", () => send("Undo"));
+document.getElementById("redo").addEventListener("click", () => send("Redo"));

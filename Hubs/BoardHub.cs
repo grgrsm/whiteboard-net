@@ -5,8 +5,6 @@ using WhiteBoardMVP.Services;
 
 namespace WhiteBoardMVP.Hubs;
 
-public record Line(Guid Id, double[] Points, string Color);
-
 public class BoardHub : Hub
 {
     // changes are processed one at a time
@@ -27,23 +25,30 @@ public class BoardHub : Hub
         _users.GetUser(Context.GetHttpContext()!)?.Id
         ?? throw new HubException("Please enter your nickname again");
 
-    public async Task<List<Line>> JoinBoard(Guid boardId)
+    public async Task<List<Shape>> JoinBoard(Guid boardId)
     {
-        // join first, so no new line is missed while loading
+        // join first, so no change is missed while loading
         await Groups.AddToGroupAsync(Context.ConnectionId, boardId.ToString());
-        return await _elements.GetLinesAsync(boardId);
+        return await _elements.GetShapesAsync(boardId);
     }
 
-    public async Task DrawLine(Guid boardId, Line line)
+    public Task AddShape(Guid boardId, Shape shape) => Locked(async () =>
     {
-        await Gate.WaitAsync();
-        try
-        {
-            await _elements.AddLineAsync(boardId, line, UserId);
-            await Clients.OthersInGroup(boardId.ToString()).SendAsync("LineDrawn", line);
-        }
-        finally { Gate.Release(); }
-    }
+        await _elements.AddAsync(boardId, shape, UserId);
+        await SendAsync(boardId, shape.Id, shape);
+    });
+
+    public Task MoveShape(Guid boardId, Guid id, double x, double y) => Locked(async () =>
+    {
+        if (await _elements.MoveAsync(boardId, id, x, y, UserId))
+            await SendAsync(boardId, id, await _elements.GetShapeAsync(boardId, id));
+    });
+
+    public Task DeleteShape(Guid boardId, Guid id) => Locked(async () =>
+    {
+        if (await _elements.DeleteAsync(boardId, id, UserId))
+            await SendAsync(boardId, id, null);
+    });
 
     public Task Undo(Guid boardId) => Change(boardId, () => _actions.UndoAsync(boardId, UserId));
 
@@ -51,17 +56,22 @@ public class BoardHub : Hub
 
     public Task<UndoInfo> GetUndoInfo(Guid boardId) => _actions.GetInfoAsync(boardId, UserId);
 
-    private async Task Change(Guid boardId, Func<Task<Element?>> change)
+    private Task Change(Guid boardId, Func<Task<Element?>> change) => Locked(async () =>
+    {
+        var element = await change();
+        if (element == null) return;
+
+        var shape = element.IsDeleted ? null : JsonSerializer.Deserialize<Shape>(element.Data);
+        await SendAsync(boardId, element.Id, shape);
+    });
+
+    private Task SendAsync(Guid boardId, Guid id, Shape? shape) =>
+        Clients.Group(boardId.ToString()).SendAsync("ElementChanged", id, shape);
+
+    private static async Task Locked(Func<Task> work)
     {
         await Gate.WaitAsync();
-        try
-        {
-            var element = await change();
-            if (element == null) return;
-
-            var line = element.IsDeleted ? null : JsonSerializer.Deserialize<Line>(element.Data);
-            await Clients.Group(boardId.ToString()).SendAsync("ElementChanged", element.Id, line);
-        }
+        try { await work(); }
         finally { Gate.Release(); }
     }
 }

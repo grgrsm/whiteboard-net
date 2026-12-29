@@ -20,12 +20,14 @@
             <button class="btn btn-sm btn-outline-primary" data-tool="circle">Circle</button>
             <button class="btn btn-sm btn-outline-primary" data-tool="text">Text</button>
             <button class="btn btn-sm btn-outline-primary" data-tool="move">Move</button>
+            <button class="btn btn-sm btn-outline-primary" data-tool="hand">Hand</button>
             <button class="btn btn-sm btn-outline-primary" data-tool="eraser">Eraser</button>
         </div>
         <input type="color" id="color" value="#000000" class="form-control form-control-color" />
         <span id="status" class="ms-auto text-muted">Connecting...</span>
         <button id="undo" class="btn btn-sm btn-secondary" disabled>Undo</button>
         <button id="redo" class="btn btn-sm btn-secondary" disabled>Redo</button>
+        <button id="resetView" class="btn btn-sm btn-outline-secondary">Reset view</button>
     </div>
 
     <div id="board" class="flex-grow-1 overflow-hidden" data-id="@Model.Id" style="min-height: 0; touch-action: none;"></div>

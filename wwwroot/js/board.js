@@ -119,7 +119,8 @@ connection
 
 // mouse and touch
 stage.on("pointerdown", (event) => {
-  if (connection.state !== "Connected" || tool === "move") return;
+  if (connection.state !== "Connected" || tool === "move" || tool === "hand")
+    return;
 
   if (tool === "eraser") {
     if (event.target !== stage) {
@@ -130,7 +131,7 @@ stage.on("pointerdown", (event) => {
     return;
   }
 
-  const p = stage.getPointerPosition();
+  const p = stage.getRelativePointerPosition();
   const shape = {
     id: crypto.randomUUID(),
     type: tool,
@@ -159,7 +160,7 @@ stage.on("pointerdown", (event) => {
 
 stage.on("pointermove", () => {
   if (!drawing) return;
-  const p = stage.getPointerPosition();
+  const p = stage.getRelativePointerPosition();
   const { shape, node, start } = drawing;
   const dx = p.x - start.x;
   const dy = p.y - start.y;
@@ -175,20 +176,9 @@ stage.on("pointermove", () => {
   node.setAttrs(createNode(shape).getAttrs());
 });
 
-window.addEventListener("pointerup", () => {
-  if (!drawing) return;
-  const { shape, node } = drawing;
-  drawing = null;
-
-  // ignore a click without dragging
-  const empty =
-    (shape.type === "pen" && shape.points.length < 4) ||
-    (shape.type === "circle" && shape.radius < 3) ||
-    (shape.type === "rectangle" && shape.width < 3 && shape.height < 3);
-
-  if (empty) node.destroy();
-  else send("AddShape", shape);
-});
+new ResizeObserver(() => {
+  stage.size({ width: box.clientWidth, height: box.clientHeight });
+}).observe(box);
 
 // buttons
 document.querySelectorAll("#tools button").forEach((button) => {
@@ -196,9 +186,30 @@ document.querySelectorAll("#tools button").forEach((button) => {
     document.querySelector("#tools .active").classList.remove("active");
     button.classList.add("active");
     tool = button.dataset.tool;
+    stage.draggable(tool === "hand");
     layer.getChildren().forEach((node) => node.draggable(tool === "move"));
   });
 });
 
 document.getElementById("undo").addEventListener("click", () => send("Undo"));
 document.getElementById("redo").addEventListener("click", () => send("Redo"));
+stage.on("wheel", (event) => {
+  event.evt.preventDefault();
+
+  const pointer = stage.getPointerPosition();
+  const oldScale = stage.scaleX();
+  const factor = event.evt.deltaY < 0 ? 1.1 : 1 / 1.1;
+  const scale = Math.min(5, Math.max(0.2, oldScale * factor));
+
+  // keep the point under the mouse in place
+  stage.position({
+    x: pointer.x - ((pointer.x - stage.x()) / oldScale) * scale,
+    y: pointer.y - ((pointer.y - stage.y()) / oldScale) * scale,
+  });
+  stage.scale({ x: scale, y: scale });
+});
+
+document.getElementById("resetView").addEventListener("click", () => {
+  stage.position({ x: 0, y: 0 });
+  stage.scale({ x: 1, y: 1 });
+});

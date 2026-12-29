@@ -1,0 +1,27 @@
+@model Board
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@Model.Name</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+</head>
+<body class="d-flex flex-column vh-100 overflow-hidden">
+    <div class="bg-light border-bottom p-2 d-flex gap-2 align-items-center">
+        <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Back</a>
+        <strong>@Model.Name</strong>
+        <input type="color" id="color" value="#000000" class="form-control form-control-color" />
+        <span id="status" class="ms-auto text-muted">Connecting...</span>
+    </div>
+
+    <div id="board" class="flex-grow-1 overflow-hidden" data-id="@Model.Id" style="min-height: 0; touch-action: none;"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/konva@9.3.18/konva.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+    <script src="~/js/board.js" asp-append-version="true"></script>
+</body>
+</html>

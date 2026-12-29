@@ -15,8 +15,9 @@ window.addEventListener("resize", () => {
   stage.size({ width: box.clientWidth, height: box.clientHeight });
 });
 
-function createLine(points, color) {
+function createLine(id, points, color) {
   const line = new Konva.Line({
+    id: id,
     points: points,
     stroke: color,
     strokeWidth: 3,
@@ -26,18 +27,21 @@ function createLine(points, color) {
   layer.add(line);
   return line;
 }
-
+function showLine(line) {
+  // do not add the same line twice
+  if (!layer.findOne("#" + line.id))
+    createLine(line.id, line.points, line.color);
+}
 // SignalR
 const connection = new signalR.HubConnectionBuilder()
   .withUrl("/boardHub")
   .withAutomaticReconnect()
   .build();
 
-connection.on("LineDrawn", (line) => createLine(line.points, line.color));
-
+connection.on("LineDrawn", showLine);
 async function join() {
-  await connection.invoke("JoinBoard", boardId);
-  statusText.textContent = "Connected";
+  const lines = await connection.invoke("JoinBoard", boardId);
+  lines.forEach(showLine);
 }
 
 connection.onreconnecting(() => (statusText.textContent = "Reconnecting..."));
@@ -55,7 +59,11 @@ let currentLine = null;
 
 stage.on("pointerdown", () => {
   const p = stage.getPointerPosition();
-  currentLine = createLine([p.x, p.y], document.getElementById("color").value);
+  currentLine = createLine(
+    crypto.randomUUID(),
+    [p.x, p.y],
+    document.getElementById("color").value,
+  );
 });
 
 stage.on("pointermove", () => {
@@ -66,7 +74,11 @@ stage.on("pointermove", () => {
 
 window.addEventListener("pointerup", () => {
   if (!currentLine) return;
-  const line = { points: currentLine.points(), color: currentLine.stroke() };
+  const line = {
+    id: currentLine.id(),
+    points: currentLine.points(),
+    color: currentLine.stroke(),
+  };
   currentLine = null;
 
   if (connection.state === "Connected") {

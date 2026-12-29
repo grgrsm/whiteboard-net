@@ -11,7 +11,8 @@ builder.Services.AddControllersWithViews();
 var connectionString = builder.Configuration.GetConnectionString("Default");
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<BoardService>();
-builder.Services.AddSignalR();
+builder.Services.AddScoped<ElementService>();
+builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 256 * 1024);
 var app = builder.Build();
 
 // applies new migrations on startup

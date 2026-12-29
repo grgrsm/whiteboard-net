@@ -1,3 +1,4 @@
+using WhiteBoardMVP.Hubs;
 using WhiteBoardMVP.Services;
 using Microsoft.EntityFrameworkCore;
 using WhiteBoardMVP.Data;
@@ -10,7 +11,7 @@ builder.Services.AddControllersWithViews();
 var connectionString = builder.Configuration.GetConnectionString("Default");
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<BoardService>();
-
+builder.Services.AddSignalR();
 var app = builder.Build();
 
 // applies new migrations on startup
@@ -38,6 +39,6 @@ app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Board}/{action=Index}/{id?}")
     .WithStaticAssets();
-
+app.MapHub<BoardHub>("/boardHub");
 
 app.Run();

@@ -19,3 +19,5 @@ public class BoardService
         await _db.SaveChangesAsync();
     }
 }
+public Task<Board?> GetByIdAsync(Guid id) =>
+    _db.Boards.FirstOrDefaultAsync(b => b.Id == id);

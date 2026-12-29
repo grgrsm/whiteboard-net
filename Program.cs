@@ -13,6 +13,7 @@ builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connect
 builder.Services.AddScoped<BoardService>();
 builder.Services.AddScoped<ElementService>();
 builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 256 * 1024);
+builder.Services.AddScoped<ActionService>();
 var app = builder.Build();
 
 // applies new migrations on startup

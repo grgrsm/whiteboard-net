@@ -10,12 +10,17 @@ public class ElementService
 {
     private readonly AppDbContext _db;
 
-    public ElementService(AppDbContext db) => _db = db;
+    private readonly ActionService _actions;
 
+    public ElementService(AppDbContext db, ActionService actions)
+    {
+        _db = db;
+        _actions = actions;
+    }
     public async Task<List<Line>> GetLinesAsync(Guid boardId)
     {
         var elements = await _db.Elements
-            .Where(e => e.BoardId == boardId)
+            .Where(e => e.BoardId == boardId && !e.IsDeleted)
             .OrderBy(e => e.CreatedAt)
             .ToListAsync();
 
@@ -24,14 +29,16 @@ public class ElementService
 
     public async Task AddLineAsync(Guid boardId, Line line, string userId)
     {
-        _db.Elements.Add(new Element
+        var element = new Element
         {
             Id = line.Id,
             BoardId = boardId,
             Data = JsonSerializer.Serialize(line),
             CreatedBy = userId,
             CreatedAt = DateTime.UtcNow
-        });
+        };
+        _db.Elements.Add(element);
+        await _actions.RecordAsync(element, userId, "Add line", null, element.Data);
         await _db.SaveChangesAsync();
     }
 }

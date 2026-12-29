@@ -39,9 +39,35 @@ const connection = new signalR.HubConnectionBuilder()
   .build();
 
 connection.on("LineDrawn", showLine);
+// sent after undo and redo; line is null if it was removed
+connection.on("ElementChanged", (id, line) => {
+  layer.findOne("#" + id)?.destroy();
+  if (line) showLine(line);
+  updateButtons();
+});
+
+async function updateButtons() {
+  const info = await connection.invoke("GetUndoInfo", boardId);
+  setButton("undo", "Undo", info.undo);
+  setButton("redo", "Redo", info.redo);
+}
+
+function setButton(id, word, title) {
+  const button = document.getElementById(id);
+  button.disabled = !title;
+  button.textContent = title ? word + ": " + title : word;
+}
+
+document
+  .getElementById("undo")
+  .addEventListener("click", () => connection.invoke("Undo", boardId));
+document
+  .getElementById("redo")
+  .addEventListener("click", () => connection.invoke("Redo", boardId));
 async function join() {
   const lines = await connection.invoke("JoinBoard", boardId);
   lines.forEach(showLine);
+  await updateButtons();
 }
 
 connection.onreconnecting(() => (statusText.textContent = "Reconnecting..."));
@@ -82,6 +108,9 @@ window.addEventListener("pointerup", () => {
   currentLine = null;
 
   if (connection.state === "Connected") {
-    connection.invoke("DrawLine", boardId, line).catch(console.error);
+    connection
+      .invoke("DrawLine", boardId, line)
+      .then(updateButtons)
+      .catch(console.error);
   }
 });

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("WhiteBoardMVP")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+60a560ee343aa534249561e9baf57a32054beba7")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+8a7641cbf5a66b8397bcc35fdb8f390cceb411d0")]
 [assembly: System.Reflection.AssemblyProductAttribute("WhiteBoardMVP")]
 [assembly: System.Reflection.AssemblyTitleAttribute("WhiteBoardMVP")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

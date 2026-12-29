@@ -37,4 +37,15 @@ public class BoardController : Controller
 
         return RedirectToAction("Index");
     }
+    public async Task<IActionResult> Draw(Guid id)
+    {
+        if (_users.GetUser(HttpContext) == null)
+            return RedirectToAction("Login", "User");
+
+        var board = await _boards.GetByIdAsync(id);
+        if (board == null)
+            return NotFound();
+
+        return View(board);
+    }
 }

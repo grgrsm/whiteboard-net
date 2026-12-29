@@ -23,6 +23,9 @@
 <ul class="list-group">
     @foreach (var board in Model)
     {
-        <li class="list-group-item">@board.Name</li>
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+            @board.Name
+            <a asp-action="Draw" asp-route-id="@board.Id" class="btn btn-sm btn-success">Join</a>
+        </li>
     }
 </ul>

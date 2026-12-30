@@ -1,19 +1,14 @@
-﻿@model LoginViewModel
+@model LoginViewModel
 @{
     ViewData["Title"] = "Enter";
 }
 
-<div class="row justify-content-center mt-5">
-    <div class="col-sm-8 col-md-5 col-lg-4">
-        <h2 class="mb-3">Drawing Board</h2>
-
-        <form asp-action="Login" method="post">
-            <div class="mb-3">
-                <label asp-for="UserName" class="form-label">Nickname</label>
-                <input asp-for="UserName" class="form-control" autofocus />
-                <span asp-validation-for="UserName" class="text-danger"></span>
-            </div>
-            <button type="submit" class="btn btn-primary w-100">Enter</button>
-        </form>
-    </div>
-</div>
+<main class="login panel">
+    <h1 class="h5 mb-3">WhiteBoard</h1>
+    <form asp-action="Login" method="post">
+        <label asp-for="UserName" class="form-label">Nickname</label>
+        <input asp-for="UserName" class="form-control mb-1" maxlength="30" autofocus />
+        <span asp-validation-for="UserName" class="text-danger small"></span>
+        <button type="submit" class="btn btn-primary w-100 mt-3">Enter</button>
+    </form>
+</main>

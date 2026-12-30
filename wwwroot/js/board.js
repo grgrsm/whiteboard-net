@@ -11,10 +11,6 @@ const stage = new Konva.Stage({
 const layer = new Konva.Layer();
 stage.add(layer);
 
-window.addEventListener("resize", () => {
-  stage.size({ width: box.clientWidth, height: box.clientHeight });
-});
-
 let tool = "pen";
 let drawing = null; // { shape, node, start } while the mouse is down
 
@@ -75,6 +71,7 @@ connection.on("ElementChanged", (id, shape) => {
   layer.findOne("#" + id)?.destroy();
   if (shape) showShape(shape);
   updateButtons();
+  saveThumbnail();
 });
 
 async function send(method, ...args) {
@@ -181,7 +178,7 @@ new ResizeObserver(() => {
 }).observe(box);
 
 // buttons
-document.querySelectorAll("#tools button").forEach((button) => {
+document.querySelectorAll("#tools .tool").forEach((button) => {
   button.addEventListener("click", () => {
     document.querySelector("#tools .active").classList.remove("active");
     button.classList.add("active");
@@ -207,9 +204,94 @@ stage.on("wheel", (event) => {
     y: pointer.y - ((pointer.y - stage.y()) / oldScale) * scale,
   });
   stage.scale({ x: scale, y: scale });
+  showZoom();
 });
 
 document.getElementById("resetView").addEventListener("click", () => {
   stage.position({ x: 0, y: 0 });
   stage.scale({ x: 1, y: 1 });
+  showZoom();
+});
+
+function showZoom() {
+  document.getElementById("zoom").textContent = Math.round(stage.scaleX() * 100) + "%";
+}
+
+// color swatches
+document.querySelectorAll(".swatch").forEach((swatch) => {
+  swatch.addEventListener("click", () => {
+    document.getElementById("color").value = swatch.dataset.color;
+  });
+});
+
+// Makes a JPEG of everything on the board (not only the visible part).
+// Returns null if the board is empty.
+function boardImage(maxSize) {
+  if (!layer.hasChildren()) return null;
+
+  const temp = new Konva.Stage({ container: document.createElement("div"), width: 1, height: 1 });
+  const tempLayer = new Konva.Layer();
+  temp.add(tempLayer);
+  layer.getChildren().forEach((node) => tempLayer.add(node.clone()));
+
+  const box = tempLayer.getClientRect();
+  const area = { x: box.x - 20, y: box.y - 20, width: box.width + 40, height: box.height + 40 };
+
+  // JPEG has no transparency, so add a white background
+  const background = new Konva.Rect({ ...area, fill: "white" });
+  tempLayer.add(background);
+  background.moveToBottom();
+
+  // the temporary stage must cover the area, also with negative coordinates
+  temp.size({ width: area.width, height: area.height });
+  temp.position({ x: -area.x, y: -area.y });
+
+  const url = temp.toDataURL({
+    x: 0,
+    y: 0,
+    width: area.width,
+    height: area.height,
+    mimeType: "image/jpeg",
+    quality: 0.85,
+    pixelRatio: Math.min(1, maxSize / Math.max(area.width, area.height)),
+  });
+  temp.destroy();
+  return url;
+}
+
+// waits a moment, so many quick changes give one upload
+let thumbnailTimer;
+function saveThumbnail() {
+  clearTimeout(thumbnailTimer);
+  thumbnailTimer = setTimeout(() => {
+    connection.invoke("SaveThumbnail", boardId, boardImage(320)).catch(console.error);
+  }, 500);
+}
+
+document.getElementById("export").addEventListener("click", () => {
+  const url = boardImage(4000);
+  if (!url) {
+    alert("Draw something first.");
+    return;
+  }
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = box.dataset.name + ".jpg";
+  link.click();
+});
+
+// the mouse was released: save the new shape
+window.addEventListener("pointerup", () => {
+  if (!drawing) return;
+  const { shape, node } = drawing;
+  drawing = null;
+
+  // ignore a click without dragging
+  const empty =
+    (shape.type === "pen" && shape.points.length < 4) ||
+    (shape.type === "circle" && shape.radius < 3) ||
+    (shape.type === "rectangle" && shape.width < 3 && shape.height < 3);
+
+  if (empty) node.destroy();
+  else send("AddShape", shape);
 });

@@ -1,39 +1,51 @@
 @model Board
 @{
-    Layout = null;
+    ViewData["Title"] = Model.Name;
 }
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@Model.Name</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-</head>
-<body class="d-flex flex-column vh-100 overflow-hidden">
-    <div class="bg-light border-bottom p-2 d-flex gap-2 align-items-center">
-        <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Back</a>
-        <strong>@Model.Name</strong>
-        <div class="btn-group" id="tools">
-            <button class="btn btn-sm btn-outline-primary active" data-tool="pen">Pen</button>
-            <button class="btn btn-sm btn-outline-primary" data-tool="rectangle">Rectangle</button>
-            <button class="btn btn-sm btn-outline-primary" data-tool="circle">Circle</button>
-            <button class="btn btn-sm btn-outline-primary" data-tool="text">Text</button>
-            <button class="btn btn-sm btn-outline-primary" data-tool="move">Move</button>
-            <button class="btn btn-sm btn-outline-primary" data-tool="hand">Hand</button>
-            <button class="btn btn-sm btn-outline-primary" data-tool="eraser">Eraser</button>
+
+<div class="editor">
+    <header class="topbar">
+        <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Boards</a>
+        <strong class="text-truncate">@Model.Name</strong>
+        <span id="status" class="ms-auto small text-secondary">Connecting...</span>
+        <button id="export" class="btn btn-sm btn-primary text-nowrap">Export JPEG</button>
+    </header>
+
+    <div id="board" data-id="@Model.Id" data-name="@Model.Name"></div>
+
+    <aside class="side">
+        <h2>Color</h2>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <button class="swatch" data-color="#000000" style="background:#000000" aria-label="Color #000000"></button>
+            <button class="swatch" data-color="#f24822" style="background:#f24822" aria-label="Color #f24822"></button>
+            <button class="swatch" data-color="#ffa629" style="background:#ffa629" aria-label="Color #ffa629"></button>
+            <button class="swatch" data-color="#14ae5c" style="background:#14ae5c" aria-label="Color #14ae5c"></button>
+            <button class="swatch" data-color="#0d99ff" style="background:#0d99ff" aria-label="Color #0d99ff"></button>
+            <button class="swatch" data-color="#9747ff" style="background:#9747ff" aria-label="Color #9747ff"></button>
+            <input type="color" id="color" value="#000000" class="form-control form-control-color form-control-sm" title="Custom color" />
         </div>
-        <input type="color" id="color" value="#000000" class="form-control form-control-color" />
-        <span id="status" class="ms-auto text-muted">Connecting...</span>
-        <button id="undo" class="btn btn-sm btn-secondary" disabled>Undo</button>
-        <button id="redo" class="btn btn-sm btn-secondary" disabled>Redo</button>
-        <button id="resetView" class="btn btn-sm btn-outline-secondary">Reset view</button>
-    </div>
+        <h2>History</h2>
+        <div class="d-grid gap-2">
+            <button id="undo" class="btn btn-sm btn-outline-light" disabled>Undo</button>
+            <button id="redo" class="btn btn-sm btn-outline-light" disabled>Redo</button>
+        </div>
+        <h2>View</h2>
+        <button id="resetView" class="btn btn-sm btn-outline-secondary w-100">Zoom <span id="zoom">100%</span> (reset)</button>
+    </aside>
 
-    <div id="board" class="flex-grow-1 overflow-hidden" data-id="@Model.Id" style="min-height: 0; touch-action: none;"></div>
+    <nav class="toolbar" id="tools">
+        <button class="tool" data-tool="move" title="Move" aria-label="Move"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 7-6 2-3 6z"/></svg></button>
+        <button class="tool" data-tool="hand" title="Hand (scroll)" aria-label="Hand (scroll)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg></button>
+        <button class="tool active" data-tool="pen" title="Pen" aria-label="Pen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16zM14 7l3 3"/></svg></button>
+        <button class="tool" data-tool="rectangle" title="Rectangle" aria-label="Rectangle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14"/></svg></button>
+        <button class="tool" data-tool="circle" title="Circle" aria-label="Circle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg></button>
+        <button class="tool" data-tool="text" title="Text" aria-label="Text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg></button>
+        <button class="tool" data-tool="eraser" title="Eraser" aria-label="Eraser"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15l9-9 7 7-6 6H8zM9 10l7 7M13 19h8"/></svg></button>
+    </nav>
+</div>
 
+@section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/konva@9.3.18/konva.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
     <script src="~/js/board.js" asp-append-version="true"></script>
-</body>
-</html>
+}

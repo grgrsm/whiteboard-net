@@ -13,12 +13,14 @@ public class BoardHub : Hub
     private readonly ElementService _elements;
     private readonly ActionService _actions;
     private readonly UserService _users;
+    private readonly BoardService _boards;
 
-    public BoardHub(ElementService elements, ActionService actions, UserService users)
+    public BoardHub(ElementService elements, ActionService actions, UserService users, BoardService boards)
     {
         _elements = elements;
         _actions = actions;
         _users = users;
+        _boards = boards;
     }
 
     private string UserId =>
@@ -55,6 +57,15 @@ public class BoardHub : Hub
     public Task Redo(Guid boardId) => Change(boardId, () => _actions.RedoAsync(boardId, UserId));
 
     public Task<UndoInfo> GetUndoInfo(Guid boardId) => _actions.GetInfoAsync(boardId, UserId);
+
+    // image is null when the board is empty
+    public Task SaveThumbnail(Guid boardId, string? image)
+    {
+        if (image != null && (!image.StartsWith("data:image/jpeg;base64,") || image.Length > 100_000))
+            throw new HubException("Bad image");
+
+        return Locked(() => _boards.SaveThumbnailAsync(boardId, image));
+    }
 
     private Task Change(Guid boardId, Func<Task<Element?>> change) => Locked(async () =>
     {

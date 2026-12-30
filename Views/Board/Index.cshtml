@@ -3,29 +3,47 @@
     ViewData["Title"] = "Boards";
 }
 
-<h2>Boards</h2>
-<p>Hello, @ViewData["UserName"]!</p>
+<header class="topbar">
+    <strong>WhiteBoard</strong>
+    <span class="ms-auto text-secondary">@ViewData["UserName"]</span>
+    <a asp-controller="User" asp-action="Login" class="btn btn-sm btn-outline-secondary">Change name</a>
+</header>
 
-<form asp-action="Create" method="post" class="row g-2 mb-3">
-    <div class="col-auto">
-        <input name="name" class="form-control" placeholder="Board name" maxlength="50" required />
+<main class="container py-4">
+    <div class="d-flex flex-wrap gap-3 justify-content-between align-items-center mb-4">
+        <h1 class="h5 m-0">Boards</h1>
+        <form asp-action="Create" method="post" class="d-flex gap-2">
+            <input name="name" class="form-control form-control-sm" placeholder="Board name" maxlength="50" required />
+            <button type="submit" class="btn btn-sm btn-primary text-nowrap">Create board</button>
+        </form>
     </div>
-    <div class="col-auto">
-        <button type="submit" class="btn btn-primary">Create board</button>
-    </div>
-</form>
 
-@if (Model.Count == 0)
-{
-    <p class="text-muted">No boards yet.</p>
-}
-
-<ul class="list-group">
-    @foreach (var board in Model)
+    @if (Model.Count == 0)
     {
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-            @board.Name
-            <a asp-action="Draw" asp-route-id="@board.Id" class="btn btn-sm btn-success">Join</a>
-        </li>
+        <p class="text-secondary">No boards yet. Create the first one.</p>
     }
-</ul>
+
+    <div class="row g-3">
+        @foreach (var board in Model)
+        {
+            <div class="col-sm-6 col-md-4 col-lg-3">
+                <a asp-action="Draw" asp-route-id="@board.Id" class="board-card">
+                    <div class="preview">
+                        @if (board.Thumbnail != null)
+                        {
+                            <img src="@board.Thumbnail" alt="Preview of @board.Name" />
+                        }
+                        else
+                        {
+                            <span>Empty board</span>
+                        }
+                    </div>
+                    <div class="p-2">
+                        <div class="text-truncate">@board.Name</div>
+                        <small class="text-secondary">Created @board.CreatedAt.ToString("dd.MM.yyyy")</small>
+                    </div>
+                </a>
+            </div>
+        }
+    </div>
+</main>

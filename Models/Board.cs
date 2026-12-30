@@ -10,4 +10,7 @@ public class Board
     public string Name { get; set; } = "";
 
     public DateTime CreatedAt { get; set; }
+
+    // small JPEG preview for the board list (data URL)
+    public string? Thumbnail { get; set; }
 }

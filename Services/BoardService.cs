@@ -18,6 +18,16 @@ public class BoardService
         _db.Boards.Add(new Board { Name = name, CreatedAt = DateTime.UtcNow });
         await _db.SaveChangesAsync();
     }
+
+    public Task<Board?> GetByIdAsync(Guid id) =>
+        _db.Boards.FirstOrDefaultAsync(b => b.Id == id);
+
+    public async Task SaveThumbnailAsync(Guid id, string? image)
+    {
+        var board = await GetByIdAsync(id);
+        if (board == null) return;
+
+        board.Thumbnail = image;
+        await _db.SaveChangesAsync();
+    }
 }
-public Task<Board?> GetByIdAsync(Guid id) =>
-    _db.Boards.FirstOrDefaultAsync(b => b.Id == id);

@@ -39,7 +39,12 @@ function createNode(shape) {
       fillEnabled: fillsArea(), // grab or erase by the inside
     });
   if (shape.type === "circle")
-    return new Konva.Circle({ ...outline, radius: shape.radius, fill: "transparent", fillEnabled: fillsArea() });
+    return new Konva.Circle({
+      ...outline,
+      radius: shape.radius,
+      fill: "transparent",
+      fillEnabled: fillsArea(),
+    });
   if (shape.type === "text")
     return new Konva.Text({
       ...common,
@@ -73,18 +78,56 @@ function fillsArea() {
   return tool === "move" || tool === "eraser";
 }
 
-// removes the shape under the pointer
-function erase() {
-  const node = stage.getIntersection(stage.getPointerPosition());
-  if (!node) return;
+let lastErasePoint = null;
 
-  const id = node.id();
-  node.destroy();
-  send("DeleteShape", id);
+// erases along the whole way of the pointer, so fast moves do not skip shapes
+function erase() {
+  const end = stage.getPointerPosition();
+  const start = lastErasePoint || end;
+  lastErasePoint = end;
+
+  const steps =
+    Math.ceil(Math.hypot(end.x - start.x, end.y - start.y) / 10) || 1;
+  for (let i = 1; i <= steps; i++) {
+    eraseAt({
+      x: start.x + ((end.x - start.x) * i) / steps,
+      y: start.y + ((end.y - start.y) * i) / steps,
+    });
+  }
 }
 
+// checks the center and two rings of points inside the eraser circle
+function eraseAt(center) {
+  [0, 20 / 2, 20].forEach((radius) => {
+    const count = radius === 0 ? 1 : 8;
+    for (let i = 0; i < count; i++) {
+      const angle = (2 * Math.PI * i) / count;
+      const node = stage.getIntersection({
+        x: center.x + radius * Math.cos(angle),
+        y: center.y + radius * Math.sin(angle),
+      });
+      if (!node || !node.id()) continue;
+
+      const id = node.id();
+      node.destroy();
+      layer.draw(); // so the same shape is not found again
+      send("DeleteShape", id);
+    }
+  });
+}
+
+// a circle that shows the size of the eraser
+const eraserCursor =
+  `url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="42" height="42">` +
+  `<circle cx="21" cy="21" r="20" fill="white" fill-opacity="0.5" stroke="black"/></svg>') 21 21, cell`;
+
 function setCursor() {
-  const cursors = { move: "default", hand: "grab", text: "text", eraser: "cell" };
+  const cursors = {
+    move: "default",
+    hand: "grab",
+    text: "text",
+    eraser: eraserCursor,
+  };
   stage.container().style.cursor = cursors[tool] || "crosshair";
 }
 
@@ -161,6 +204,7 @@ stage.on("pointerdown", (event) => {
 
   if (tool === "eraser") {
     erasing = true;
+    lastErasePoint = null;
     erase();
     return;
   }
@@ -221,7 +265,8 @@ document.querySelectorAll("#tools .tool").forEach((button) => {
     stage.draggable(tool === "hand");
     layer.getChildren().forEach((node) => {
       node.draggable(tool === "move");
-      if (node.className === "Rect" || node.className === "Circle") node.fillEnabled(fillsArea());
+      if (node.className === "Rect" || node.className === "Circle")
+        node.fillEnabled(fillsArea());
     });
     layer.draw(); // update the clickable areas right away
     setCursor();
@@ -254,7 +299,8 @@ document.getElementById("resetView").addEventListener("click", () => {
 });
 
 function showZoom() {
-  document.getElementById("zoom").textContent = Math.round(stage.scaleX() * 100) + "%";
+  document.getElementById("zoom").textContent =
+    Math.round(stage.scaleX() * 100) + "%";
 }
 
 // color swatches
@@ -269,13 +315,22 @@ document.querySelectorAll(".swatch").forEach((swatch) => {
 function boardImage(maxSize) {
   if (!layer.hasChildren()) return null;
 
-  const temp = new Konva.Stage({ container: document.createElement("div"), width: 1, height: 1 });
+  const temp = new Konva.Stage({
+    container: document.createElement("div"),
+    width: 1,
+    height: 1,
+  });
   const tempLayer = new Konva.Layer();
   temp.add(tempLayer);
   layer.getChildren().forEach((node) => tempLayer.add(node.clone()));
 
   const box = tempLayer.getClientRect();
-  const area = { x: box.x - 20, y: box.y - 20, width: box.width + 40, height: box.height + 40 };
+  const area = {
+    x: box.x - 20,
+    y: box.y - 20,
+    width: box.width + 40,
+    height: box.height + 40,
+  };
 
   // JPEG has no transparency, so add a white background
   const background = new Konva.Rect({ ...area, fill: "white" });
@@ -304,7 +359,9 @@ let thumbnailTimer;
 function saveThumbnail() {
   clearTimeout(thumbnailTimer);
   thumbnailTimer = setTimeout(() => {
-    connection.invoke("SaveThumbnail", boardId, boardImage(320)).catch(console.error);
+    connection
+      .invoke("SaveThumbnail", boardId, boardImage(320))
+      .catch(console.error);
   }, 500);
 }
 
@@ -357,4 +414,6 @@ document.getElementById("textForm").addEventListener("submit", () => {
   send("AddShape", pendingText);
 });
 
-document.getElementById("textCancel").addEventListener("click", () => textDialog.close());
+document
+  .getElementById("textCancel")
+  .addEventListener("click", () => textDialog.close());

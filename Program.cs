@@ -14,6 +14,7 @@ builder.Services.AddScoped<BoardService>();
 builder.Services.AddScoped<ElementService>();
 builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 256 * 1024);
 builder.Services.AddScoped<ActionService>();
+builder.Services.AddScoped<HistoryService>();
 var app = builder.Build();
 
 // applies new migrations on startup

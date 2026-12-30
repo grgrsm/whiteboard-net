@@ -143,6 +143,26 @@ namespace WhiteBoardMVP.Migrations
 
                     b.Navigation("Board");
                 });
+
+            modelBuilder.Entity("WhiteBoardMVP.Models.HistoryItem", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("BoardId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("History");
+                });
 #pragma warning restore 612, 618
         }
     }

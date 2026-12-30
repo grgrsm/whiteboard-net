@@ -12,6 +12,7 @@ const layer = new Konva.Layer();
 stage.add(layer);
 
 let tool = "pen";
+let erasing = false; // true while the eraser is held down
 let drawing = null; // { shape, node, start } while the mouse is down
 
 // turns our shape object into a Konva object
@@ -34,9 +35,11 @@ function createNode(shape) {
       ...outline,
       width: shape.width,
       height: shape.height,
+      fill: "transparent",
+      fillEnabled: tool === "move", // so it can be dragged by the inside
     });
   if (shape.type === "circle")
-    return new Konva.Circle({ ...outline, radius: shape.radius });
+    return new Konva.Circle({ ...outline, radius: shape.radius, fill: "transparent", fillEnabled: tool === "move" });
   if (shape.type === "text")
     return new Konva.Text({
       ...common,
@@ -56,8 +59,28 @@ function showShape(shape) {
   layer.findOne("#" + shape.id)?.destroy();
   const node = createNode(shape);
   node.on("dragend", () => send("MoveShape", shape.id, node.x(), node.y()));
+  // show that the shape can be dragged
+  node.on("mouseenter", () => {
+    if (tool === "move") stage.container().style.cursor = "move";
+  });
+  node.on("mouseleave", () => setCursor());
   layer.add(node);
   return node;
+}
+
+// removes the shape under the pointer
+function erase() {
+  const node = stage.getIntersection(stage.getPointerPosition());
+  if (!node) return;
+
+  const id = node.id();
+  node.destroy();
+  send("DeleteShape", id);
+}
+
+function setCursor() {
+  const cursors = { move: "default", hand: "grab", text: "text", eraser: "cell" };
+  stage.container().style.cursor = cursors[tool] || "crosshair";
 }
 
 // SignalR
@@ -88,6 +111,9 @@ async function join() {
   const shapes = await connection.invoke("JoinBoard", boardId);
   layer.destroyChildren();
   shapes.forEach(showShape);
+  const history = await connection.invoke("GetHistory", boardId);
+  document.getElementById("history").replaceChildren();
+  history.forEach(addHistory);
   await updateButtons();
   statusText.textContent = "Connected";
 }
@@ -103,6 +129,15 @@ function setButton(id, word, title) {
   button.disabled = !title;
   button.textContent = title ? word + ": " + title : word;
 }
+
+// combined history of all users, newest first
+function addHistory(message) {
+  const item = document.createElement("li");
+  item.textContent = message;
+  document.getElementById("history").prepend(item);
+}
+
+connection.on("HistoryAdded", addHistory);
 
 connection.onreconnecting(() => (statusText.textContent = "Reconnecting..."));
 connection.onreconnected(join);
@@ -120,11 +155,8 @@ stage.on("pointerdown", (event) => {
     return;
 
   if (tool === "eraser") {
-    if (event.target !== stage) {
-      const id = event.target.id();
-      event.target.destroy();
-      send("DeleteShape", id);
-    }
+    erasing = true;
+    erase();
     return;
   }
 
@@ -156,6 +188,7 @@ stage.on("pointerdown", (event) => {
 });
 
 stage.on("pointermove", () => {
+  if (erasing) erase();
   if (!drawing) return;
   const p = stage.getRelativePointerPosition();
   const { shape, node, start } = drawing;
@@ -184,7 +217,11 @@ document.querySelectorAll("#tools .tool").forEach((button) => {
     button.classList.add("active");
     tool = button.dataset.tool;
     stage.draggable(tool === "hand");
-    layer.getChildren().forEach((node) => node.draggable(tool === "move"));
+    layer.getChildren().forEach((node) => {
+      node.draggable(tool === "move");
+      if (node.className === "Rect" || node.className === "Circle") node.fillEnabled(tool === "move");
+    });
+    setCursor();
   });
 });
 
@@ -282,6 +319,7 @@ document.getElementById("export").addEventListener("click", () => {
 
 // the mouse was released: save the new shape
 window.addEventListener("pointerup", () => {
+  erasing = false;
   if (!drawing) return;
   const { shape, node } = drawing;
   drawing = null;

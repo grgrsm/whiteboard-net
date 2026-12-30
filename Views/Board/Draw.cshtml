@@ -46,6 +46,17 @@
     </nav>
 </div>
 
+<dialog id="textDialog" class="panel text-dialog">
+    <form id="textForm" method="dialog">
+        <label for="textInput" class="form-label">Text</label>
+        <input id="textInput" class="form-control mb-3" maxlength="200" required autocomplete="off" />
+        <div class="d-flex gap-2 justify-content-end">
+            <button type="button" id="textCancel" class="btn btn-sm btn-outline-secondary">Cancel</button>
+            <button type="submit" class="btn btn-sm btn-primary">Add</button>
+        </div>
+    </form>
+</dialog>
+
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/konva@9.3.18/konva.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>

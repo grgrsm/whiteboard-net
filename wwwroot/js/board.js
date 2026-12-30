@@ -36,10 +36,10 @@ function createNode(shape) {
       width: shape.width,
       height: shape.height,
       fill: "transparent",
-      fillEnabled: tool === "move", // so it can be dragged by the inside
+      fillEnabled: fillsArea(), // grab or erase by the inside
     });
   if (shape.type === "circle")
-    return new Konva.Circle({ ...outline, radius: shape.radius, fill: "transparent", fillEnabled: tool === "move" });
+    return new Konva.Circle({ ...outline, radius: shape.radius, fill: "transparent", fillEnabled: fillsArea() });
   if (shape.type === "text")
     return new Konva.Text({
       ...common,
@@ -66,6 +66,11 @@ function showShape(shape) {
   node.on("mouseleave", () => setCursor());
   layer.add(node);
   return node;
+}
+
+// with these tools the inside of rectangles and circles counts too
+function fillsArea() {
+  return tool === "move" || tool === "eraser";
 }
 
 // removes the shape under the pointer
@@ -103,7 +108,7 @@ async function send(method, ...args) {
     await updateButtons();
   } catch (error) {
     console.error(error);
-    alert("Could not save the change. Please reload the page.");
+    statusText.textContent = "Could not save. Please reload the page.";
   }
 }
 
@@ -175,11 +180,8 @@ stage.on("pointerdown", (event) => {
   };
 
   if (tool === "text") {
-    shape.text = prompt("Enter text:")?.trim();
-    if (shape.text) {
-      showShape(shape);
-      send("AddShape", shape);
-    }
+    event.evt.preventDefault(); // keeps the focus in the input
+    askText(shape);
     return;
   }
 
@@ -219,8 +221,9 @@ document.querySelectorAll("#tools .tool").forEach((button) => {
     stage.draggable(tool === "hand");
     layer.getChildren().forEach((node) => {
       node.draggable(tool === "move");
-      if (node.className === "Rect" || node.className === "Circle") node.fillEnabled(tool === "move");
+      if (node.className === "Rect" || node.className === "Circle") node.fillEnabled(fillsArea());
     });
+    layer.draw(); // update the clickable areas right away
     setCursor();
   });
 });
@@ -308,7 +311,7 @@ function saveThumbnail() {
 document.getElementById("export").addEventListener("click", () => {
   const url = boardImage(4000);
   if (!url) {
-    alert("Draw something first.");
+    statusText.textContent = "Draw something first.";
     return;
   }
   const link = document.createElement("a");
@@ -333,3 +336,25 @@ window.addEventListener("pointerup", () => {
   if (empty) node.destroy();
   else send("AddShape", shape);
 });
+
+// text input window (instead of the browser popup)
+const textDialog = document.getElementById("textDialog");
+const textInput = document.getElementById("textInput");
+let pendingText = null;
+
+function askText(shape) {
+  pendingText = shape;
+  textInput.value = "";
+  textDialog.showModal();
+}
+
+document.getElementById("textForm").addEventListener("submit", () => {
+  const text = textInput.value.trim();
+  if (!text) return;
+
+  pendingText.text = text;
+  showShape(pendingText);
+  send("AddShape", pendingText);
+});
+
+document.getElementById("textCancel").addEventListener("click", () => textDialog.close());
